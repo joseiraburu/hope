@@ -314,8 +314,10 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('emotion-rencor-5')));
       await tester.pump();
-      expect(find.text('4 · Bastante'), findsOneWidget);
-      expect(find.text('2 · Poco'), findsOneWidget);
+      // (Las filas de arriba han quedado fuera de la pantalla al desplazarse.)
+      expect(find.text('4 · Bastante', skipOffstage: false), findsOneWidget);
+      expect(find.text('2 · Poco', skipOffstage: false), findsOneWidget);
+      expect(find.text('5 · Mucho', skipOffstage: false), findsNothing);
 
       // Otro sentimiento.
       await tester.ensureVisible(find.byKey(const ValueKey('emotion-add'), skipOffstage: false));
