@@ -12,6 +12,7 @@ import '../widgets/welcome.dart';
 import 'bowel_screen.dart';
 import 'charts_screen.dart';
 import 'data_screen.dart';
+import 'emotion_screen.dart';
 import 'food_screen.dart';
 import 'history_screen.dart';
 import 'home_screen.dart';
@@ -22,10 +23,25 @@ import 'treatments_screen.dart';
 
 /// Los cuadros de la pantalla de inicio, en orden (de izquierda a derecha
 /// y de arriba abajo).
-enum StartTile { pain, food, sleep, bowel, medication, history, report, charts, data }
+enum StartTile { pain, food, sleep, emotion, bowel, medication, history, report, charts, data }
 
-/// Pantalla de inicio: nueve cuadros que ocupan toda la pantalla, en una
-/// cuadrícula de 3 × 3, y que abren cada sección.
+/// Huecos de la cuadrícula de 3 × 3, en orden. El tercero lo comparten
+/// Sueño y Emocional, cada uno con la mitad del espacio.
+const List<List<StartTile>> startCells = [
+  [StartTile.pain],
+  [StartTile.food],
+  [StartTile.sleep, StartTile.emotion],
+  [StartTile.bowel],
+  [StartTile.medication],
+  [StartTile.history],
+  [StartTile.report],
+  [StartTile.charts],
+  [StartTile.data],
+];
+
+/// Pantalla de inicio: diez cuadros que ocupan toda la pantalla, en una
+/// cuadrícula de 3 × 3 (Sueño y Emocional comparten un hueco), y que abren
+/// cada sección.
 class StartScreen extends StatefulWidget {
   const StartScreen({super.key});
 
@@ -69,6 +85,8 @@ class _StartScreenState extends State<StartScreen> {
         _push(const FoodScreen());
       case StartTile.sleep:
         _push(const SleepScreen());
+      case StartTile.emotion:
+        _push(const EmotionScreen());
       case StartTile.bowel:
         _push(const BowelScreen());
       case StartTile.medication:
@@ -88,6 +106,7 @@ class _StartScreenState extends State<StartScreen> {
         StartTile.pain => Icons.accessibility_new,
         StartTile.food => Icons.restaurant,
         StartTile.sleep => Icons.bedtime_outlined,
+        StartTile.emotion => Icons.mood,
         StartTile.bowel => Icons.wc,
         StartTile.medication => Icons.medication_outlined,
         StartTile.history => Icons.history,
@@ -100,6 +119,7 @@ class _StartScreenState extends State<StartScreen> {
         StartTile.pain => 'tile-pain',
         StartTile.food => 'tile-food',
         StartTile.sleep => 'tile-sleep',
+        StartTile.emotion => 'tile-emotion',
         StartTile.bowel => 'tile-bowel',
         StartTile.medication => 'tile-medication',
         StartTile.history => 'tile-history',
@@ -114,6 +134,7 @@ class _StartScreenState extends State<StartScreen> {
       StartTile.pain => s.tilePain,
       StartTile.food => s.food,
       StartTile.sleep => s.sleep,
+      StartTile.emotion => s.emotion,
       StartTile.bowel => s.bowel,
       StartTile.medication => s.tileMedication,
       StartTile.history => s.history,
@@ -132,10 +153,13 @@ class _StartScreenState extends State<StartScreen> {
       StartTile.pain => s.tilePainStatus(app.recordsOn(today).length),
       StartTile.food => s.tileFoodStatus(_mealsLogged(app, today)),
       StartTile.sleep => s.tileSleepStatus(app.sleepFor(today)?.quality),
+      StartTile.emotion => s.tileEmotionStatus(app.emotionsOn(today).length),
       StartTile.bowel => s.tileBowelStatus(app.bowelOn(today).length),
       StartTile.medication => s.tileMedicationStatus(_ongoingTreatments(app, now)),
-      StartTile.history =>
-        s.nRecords(app.records.length + app.bowelEntries.length + app.sleepEntries.length),
+      StartTile.history => s.nRecords(app.records.length +
+          app.bowelEntries.length +
+          app.sleepEntries.length +
+          app.emotionEntries.length),
       StartTile.report => s.tileReportStatus,
       StartTile.charts => s.tileChartsStatus,
       StartTile.data => s.tileDataStatus,
@@ -154,14 +178,43 @@ class _StartScreenState extends State<StartScreen> {
     return app.treatments.where((t) => !t.isPunctual && t.overlaps(now, soon)).length;
   }
 
+  Widget _tile(AppController app, StartTile tile) => _Tile(
+        key: ValueKey(_key(tile)),
+        icon: _icon(tile),
+        label: _label(app, tile),
+        status: _status(app, tile),
+        primary: tile == StartTile.pain,
+        onTap: () => _open(tile),
+      );
+
+  /// Un hueco de la cuadrícula: un cuadro, o dos que se lo reparten (uno
+  /// encima del otro o, si el hueco es más ancho que alto, uno al lado del
+  /// otro).
+  Widget _cell(AppController app, List<StartTile> tiles) {
+    if (tiles.length == 1) return _tile(app, tiles.single);
+    return LayoutBuilder(builder: (context, c) {
+      final sideBySide = c.maxWidth > c.maxHeight * 1.15;
+      final children = <Widget>[
+        for (var i = 0; i < tiles.length; i++) ...[
+          if (i > 0) SizedBox(width: sideBySide ? 8 : 0, height: sideBySide ? 0 : 8),
+          Expanded(child: _tile(app, tiles[i])),
+        ],
+      ];
+      return sideBySide
+          ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final s = app.strings;
     final theme = Theme.of(context);
-    final tiles = StartTile.values;
+    final tiles = [for (final cell in startCells) cell.first];
 
-    // Teclado (Windows): del 1 al 9, un cuadro cada número.
+    // Teclado (Windows): del 1 al 9, un hueco cada número (en el que
+    // comparten Sueño y Emocional, el 3 abre Sueño); el 0 abre Emocional.
     const digits = [
       LogicalKeyboardKey.digit1,
       LogicalKeyboardKey.digit2,
@@ -179,6 +232,7 @@ class _StartScreenState extends State<StartScreen> {
         child: CallbackShortcuts(
           bindings: <ShortcutActivator, VoidCallback>{
             for (var i = 0; i < tiles.length; i++) SingleActivator(digits[i]): () => _open(tiles[i]),
+            const SingleActivator(LogicalKeyboardKey.digit0): () => _open(StartTile.emotion),
           },
           child: Focus(
             autofocus: true,
@@ -223,16 +277,7 @@ class _StartScreenState extends State<StartScreen> {
                               children: [
                                 for (var col = 0; col < 3; col++) ...[
                                   if (col > 0) const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _Tile(
-                                      key: ValueKey(_key(tiles[row * 3 + col])),
-                                      icon: _icon(tiles[row * 3 + col]),
-                                      label: _label(app, tiles[row * 3 + col]),
-                                      status: _status(app, tiles[row * 3 + col]),
-                                      primary: tiles[row * 3 + col] == StartTile.pain,
-                                      onTap: () => _open(tiles[row * 3 + col]),
-                                    ),
-                                  ),
+                                  Expanded(child: _cell(app, startCells[row * 3 + col])),
                                 ],
                               ],
                             ),

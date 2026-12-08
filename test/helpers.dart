@@ -24,6 +24,7 @@ Future<AppController> testController({
   List<PainRecord>? records,
   List<Treatment>? treatments,
   List<BowelEntry>? bowel,
+  EmotionData emotions = const EmotionData(),
   AppSettings settings = const AppSettings(firstRunDone: true, language: 'es'),
 }) async {
   final c = AppController(
@@ -33,6 +34,7 @@ Future<AppController> testController({
     settingsStore: MemorySettingsStore(settings),
     treatmentStore: MemoryTreatmentStore(TreatmentData(treatments: treatments ?? const [])),
     bowelStore: MemoryBowelStore(bowel),
+    emotionStore: MemoryEmotionStore(emotions),
   );
   await c.init();
   return c;

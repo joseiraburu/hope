@@ -1,13 +1,12 @@
-## Novedades de la versión 0.5
+## Novedades de la versión 0.6
 
-- **Pantalla de inicio con nueve cuadros:** Dolor, Alimentación, Sueño, Deposiciones, Medicación, Historial, Generar informe, Gráficos e Importar/Exportar. Toca un cuadro para entrar; el botón con la casa te devuelve al inicio desde cualquier sección.
-- **Deposiciones:** registra cada una con su hora y su calidad, de 1 (estreñimiento total) a 5 (diarrea líquida), con un solo toque. Aparecen en el historial, en las gráficas y en el informe.
-- **Historial en pestañas:** dolor, deposiciones, sueño, alimentación y medicación en un mismo sitio.
-- **Importar/Exportar:** crea un único archivo con todo tu registro. Tu médico lo abre en cualquier navegador (y lo puede imprimir), y tú lo puedes cargar en otro dispositivo. Al importarlo eliges si combinarlo con tus datos o reemplazarlos.
+- **Emocional:** un cuadro nuevo en el inicio, junto a Sueño (cada uno ocupa la mitad del hueco). Puntúa de 1 (muy poco) a 5 (mucho) cómo te sientes: estrés, disgusto, pena, rabia, cansancio y rencor. Puedes puntuar varios a la vez y añadir otros sentimientos con «Añadir otro sentimiento». Aparece en el historial, en las gráficas y en el informe completo.
+- **Gráficos a pantalla completa:** el botón «Pantalla completa» de Gráficos gira el móvil a horizontal y muestra solo la gráfica, con los mismos filtros que tenías elegidos. «Atrás» o «Salir de pantalla completa» te devuelven a los gráficos tal como estaban.
+- **Gráfica emocional:** la media de cada día de cada estado, en 7, 14, 30 o 90 días, o en tabla.
 
-Incluye también todo lo de la versión 0.4: cinco comidas al día, sueño, recordatorios «Completa HOPE», informe completo y análisis opcional con IA.
+Incluye también todo lo de la versión 0.5: inicio en cuadros, deposiciones, historial en pestañas e Importar/Exportar.
 
-**Si ya tenías HOPE:** instala la 0.5 encima. Tus registros se conservan (en Android, si el APK está firmado con la misma clave que el anterior). Las copias de seguridad de versiones anteriores se pueden seguir importando.
+**Si ya tenías HOPE:** instala la 0.6 encima. Tus registros se conservan (en Android, si el APK está firmado con la misma clave que el anterior). Las copias de seguridad de versiones anteriores se pueden seguir importando.
 
 ## Cómo instalar HOPE
 

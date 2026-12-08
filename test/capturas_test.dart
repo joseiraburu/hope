@@ -13,6 +13,7 @@ import 'package:hope/app.dart';
 import 'package:hope/data/stores.dart';
 import 'package:hope/models/app_settings.dart';
 import 'package:hope/models/bowel.dart';
+import 'package:hope/models/emotion.dart';
 import 'package:hope/models/food.dart';
 import 'package:hope/models/pain_record.dart';
 import 'package:hope/models/reminder.dart';
@@ -403,7 +404,22 @@ void main() {
     final days = <FoodDay>[];
     final nights = <SleepEntry>[];
     final bowel = <BowelEntry>[];
+    final emotions = <EmotionEntry>[];
     for (var ago = 29; ago >= 1 && !empty; ago--) {
+      // Estado emocional: estrés casi a diario, cansancio tras las noches
+      // malas y, algunos días, pena o ansiedad (un sentimiento añadido).
+      if (ago % 5 != 4) {
+        emotions.add(EmotionEntry(
+          id: 'emo-$ago',
+          dateTime: day(ago, 20),
+          ratings: [
+            EmotionRating(id: 'estres', value: 2 + (ago % 4 == 1 ? 2 : 0) + (ago < 10 ? 0 : 1)),
+            if (ago % 5 == 0) EmotionRating(id: 'cansancio', value: 4),
+            if (ago % 3 == 0) EmotionRating(id: 'pena', value: 2 + ago % 2),
+            if (ago % 7 == 2) EmotionRating(id: 'sen_ansiedad', value: 3, name: 'Ansiedad'),
+          ],
+        ));
+      }
       // Una o dos deposiciones al día; algún día ninguna.
       if (ago % 6 != 0) {
         bowel.add(BowelEntry(
@@ -451,10 +467,81 @@ void main() {
       foodStore: MemoryFoodStore(FoodData(days: days)),
       sleepStore: MemorySleepStore(nights),
       bowelStore: MemoryBowelStore(bowel),
+      emotionStore: MemoryEmotionStore(EmotionData(
+        defs: const [EmotionDef(id: 'sen_ansiedad', name: 'Ansiedad')],
+        entries: emotions,
+      )),
     );
     await c.init();
     return c;
   }
+
+  testWidgets('captura: emocional', (tester) async {
+    await setScreen(tester, const Size(393, 852));
+    final controller = await dailyController('es');
+    await tester.pumpWidget(shot(controller));
+    await tester.pump(const Duration(milliseconds: 300));
+    await capture(tester, '60_inicio_emocional');
+
+    await tester.tap(find.byKey(const ValueKey('tile-emotion')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('emotion-estres-4')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('emotion-pena-2')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('emotion-cansancio-3')));
+    await tester.tap(find.byKey(const ValueKey('emotion-cansancio-3')));
+    await settle(tester);
+    await capture(tester, '61_emocional');
+    await tester.ensureVisible(find.byKey(const ValueKey('emotion-add')));
+    await settle(tester);
+    await capture(tester, '62_emocional_otros');
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.pop();
+    await settle(tester);
+
+    nav.push(MaterialPageRoute(builder: (_) => const HistoryScreen(initialTab: HistoryTab.emotion)));
+    await settle(tester);
+    await capture(tester, '63_historial_emocional');
+    nav.pop();
+    await settle(tester);
+
+    nav.push(MaterialPageRoute(builder: (_) => const ChartsScreen(initialTab: 2)));
+    await settle(tester);
+    await capture(tester, '64_graficos_emocional');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('captura: gráficos a pantalla completa en horizontal', (tester) async {
+    await setScreen(tester, const Size(852, 393));
+    final controller = await dailyController('es');
+    await tester.pumpWidget(shot(controller));
+    await tester.pump(const Duration(milliseconds: 300));
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute(builder: (_) => const ChartsScreen()));
+    await settle(tester);
+    await capture(tester, '65_graficos_horizontal_normal');
+    await tester.tap(find.byKey(const ValueKey('charts-fullscreen')));
+    await settle(tester);
+    await capture(tester, '66_dolor_pantalla_completa');
+    await tester.tap(find.byKey(const ValueKey('charts-exit-fullscreen')));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('charts-tab-emotion')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('charts-fullscreen')));
+    await settle(tester);
+    await capture(tester, '67_emocional_pantalla_completa');
+    await tester.tap(find.byKey(const ValueKey('charts-exit-fullscreen')));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('charts-tab-bowel')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('charts-fullscreen')));
+    await settle(tester);
+    await capture(tester, '68_deposiciones_pantalla_completa');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('captura: inicio, deposiciones, historial e importar/exportar', (tester) async {
     await setScreen(tester, const Size(393, 852));

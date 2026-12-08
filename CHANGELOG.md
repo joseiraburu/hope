@@ -1,5 +1,33 @@
 # Cambios
 
+## 0.6.0
+
+### Novedades
+- **Emocional** (nuevo cuadro en el inicio, Ajustes o tecla 0 en Windows): cómo te sientes, de **1 (muy poco) a 5 (mucho)**, en **estrés, disgusto, pena, rabia, cansancio y rencor**. No son excluyentes: se pueden puntuar varios estados en el mismo registro. Se toca un número en cada estado y, si se vuelve a tocar, se quita. Cada registro lleva su **fecha y hora** (por defecto, la actual) y una nota opcional. Lista de los últimos 30 días agrupada por día, con edición y borrado con deshacer. Puede haber varios registros el mismo día.
+- **Añadir otro sentimiento**: botón para crear estados propios (por ejemplo, ansiedad o miedo), que se puntúan igual de 1 a 5 y quedan en la lista para los siguientes registros. No se duplican nombres (sin tener en cuenta mayúsculas, tildes ni idioma: «estres» y «Stress» son «Estrés»). Se pueden quitar de la lista con la ✕; si ya se han puntuado alguna vez, solo se ocultan y los registros conservan su nombre.
+- **Gráficos a pantalla completa**: botón «Pantalla completa» (icono ⛶ en la barra de Gráficos) en las tres pestañas. Gira el móvil a **horizontal**, oculta las barras del sistema y muestra solo la gráfica (o la tabla) **con los mismos filtros y selecciones**: fechas, agrupación, vista, parámetros, tratamientos y cursor en Dolor; periodo y vista en Deposiciones; periodo, vista y estados ocultos en Emocional. Se sale con «Salir de pantalla completa» o con «Atrás», y todo sigue como estaba.
+- **Gráficos → Emocional** (pestaña nueva): media de cada día de cada estado (una línea por estado, de 1 a 5) en 7, 14, 30 o 90 días, o en tabla. Tocando el nombre de un estado se muestra u oculta en la gráfica.
+- **Historial → Emocional** (pestaña nueva) con el filtro de fechas común, edición y borrado con deshacer.
+- **Informe completo (HTML)**: nuevo apartado Estado emocional con todos los registros.
+
+### Cambios
+- El cuadro **Sueño** del inicio ocupa la mitad de su hueco y la otra mitad es **Emocional**: uno encima del otro en vertical y uno al lado del otro en horizontal. Las teclas 1 a 9 siguen abriendo lo mismo (el 3, Sueño); el 0 abre Emocional.
+- La copia de seguridad pasa al **formato 6**: incluye el estado emocional y los sentimientos añadidos. Las copias anteriores se siguen importando y conservan el estado emocional del dispositivo.
+- «Combinar» al importar trata los registros emocionales como las deposiciones (por identificador; queda el guardado más recientemente).
+- «Borrar todos los datos» borra también el estado emocional.
+- El resumen de lo que contiene un archivo indica los registros emocionales si los hay.
+- CI: en las ramas `version-…`, el APK queda además en una versión **en borrador** (`borrador-X.Y.Z`), solo visible para quien puede editar el repositorio, para probarlo en el móvil antes de publicar.
+
+### Datos
+- Nuevo archivo `hope_emocional.json` (`sentimientos`: los añadidos por el usuario, con `id`, `nombre` y `oculto`; `registros`: cada uno con `id`, `fecha_hora`, `valores` —lista de `id`, `valor` de 1 a 5 y, en los sentimientos propios, `nombre`—, `nota` y `actualizado`). Los archivos de la 0.5 no cambian: al instalar la 0.6 encima, todos los datos se conservan.
+- Copia de seguridad formato 6: claves `estado_emocional` y `sentimientos`.
+
+### Decisiones tomadas
+- **Varios registros al día**, como las deposiciones: el estado emocional cambia a lo largo del día.
+- **Escala**: 1 muy poco, 2 poco, 3 moderado, 4 bastante, 5 mucho. Colores violetas (el rojo sigue reservado para el dolor); el color siempre va con el número.
+- **Sin puntuar ≠ 0**: un estado que no se toca no se guarda, y en las gráficas los días sin registros son huecos.
+- **Pantalla completa sin cambiar filtros**: para aprovechar el alto en horizontal se ocultan los controles; los elegidos se conservan y se pueden cambiar al salir. En Emocional se mantiene la leyenda (también sirve para ocultar estados).
+
 ## 0.5.0
 
 ### Novedades

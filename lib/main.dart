@@ -40,6 +40,7 @@ Future<void> main() async {
     foodStore: JsonFileFoodStore(dir),
     sleepStore: JsonFileSleepStore(dir),
     bowelStore: JsonFileBowelStore(dir),
+    emotionStore: JsonFileEmotionStore(dir),
   );
   await controller.init();
   // Recordatorios «Completa HOPE»: se preparan (y se atiende el aviso que

@@ -15,6 +15,7 @@ import '../core/version.dart';
 import '../data/backup.dart';
 import '../data/merge.dart' show DataCounts;
 import '../l10n/strings.dart';
+import '../models/emotion.dart';
 import '../models/food.dart';
 import '../models/treatment.dart';
 import '../utils/format.dart';
@@ -106,6 +107,10 @@ td.d { white-space: nowrap; }
   padding: 0 6px; font-weight: 700; margin-right: 4px; }
 .q1 { background: #5d4037; } .q2 { background: #8d6e63; } .q3 { background: #2e7d32; }
 .q4 { background: #00897b; } .q5 { background: #1565c0; }
+.e { display: inline-block; min-width: 22px; text-align: center; color: #fff; border-radius: 11px;
+  padding: 0 6px; font-weight: 700; margin-right: 6px; }
+.e1 { background: #9575cd; } .e2 { background: #7e57c2; } .e3 { background: #673ab7; }
+.e4 { background: #5e35b1; } .e5 { background: #4527a0; }
 footer { margin-top: 36px; border-top: 1px solid #ddd6cc; padding-top: 10px; }
 @media print {
   body { background: #fff; font-size: 11pt; }
@@ -130,6 +135,8 @@ String fullExportHtml(FullExportInput input) {
   final records = [...data.records]..sort((a, b) => b.dateTime.compareTo(a.dateTime));
   final bowel = [...?data.bowel]..sort((a, b) => b.dateTime.compareTo(a.dateTime));
   final sleep = [...?data.sleep]..sort((a, b) => b.date.compareTo(a.date));
+  final emotions = [for (final e in data.emotions ?? const <EmotionEntry>[]) if (!e.isEmpty) e]
+    ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
   final foodDays = [for (final d in data.foodDays ?? const <FoodDay>[]) if (!d.isEmpty) d]
     ..sort((a, b) => b.date.compareTo(a.date));
   final treatments = [...data.treatments]..sort((a, b) => b.start.compareTo(a.start));
@@ -139,6 +146,7 @@ String fullExportHtml(FullExportInput input) {
     for (final r in records) r.dateTime,
     for (final e in bowel) e.dateTime,
     for (final e in sleep) e.date,
+    for (final e in emotions) e.dateTime,
     for (final d in foodDays) d.date,
     for (final t in treatments) t.start,
   ];
@@ -178,6 +186,7 @@ String fullExportHtml(FullExportInput input) {
           sleep: sleep.length,
           foodDays: foodDays.length,
           treatments: treatments.length,
+          emotion: emotions.length,
         )))}</p>')
     ..writeln('<p class="notice">${h(s.reportNotice)}</p>')
     ..writeln('<nav><strong>${h(s.exportContents)}</strong><ul>')
@@ -185,6 +194,7 @@ String fullExportHtml(FullExportInput input) {
     ..writeln('<li><a href="#dolor">${h(s.exportPainTitle)}</a></li>')
     ..writeln('<li><a href="#deposiciones">${h(s.bowel)}</a></li>')
     ..writeln('<li><a href="#sueno">${h(s.sleep)}</a></li>')
+    ..writeln('<li><a href="#emocional">${h(s.emotion)}</a></li>')
     ..writeln('<li><a href="#alimentacion">${h(s.food)}</a></li>')
     ..writeln('<li><a href="#medicacion">${h(s.tileMedication)}</a></li>')
     ..writeln('</ul></nav>')
@@ -307,6 +317,26 @@ String fullExportHtml(FullExportInput input) {
           h(s.nightOf(formatShortDate(e.nightStart, lang), formatDate(e.date, lang))),
           h(s.sleepQualityValue(e.quality)),
           e.withPain == null ? '—' : h(e.withPain! ? s.withPain : s.withoutPain),
+          dash(e.note),
+        ],
+    ],
+    nowrap: const {0},
+  );
+  b.writeln('</section>');
+
+  // Estado emocional.
+  String level(int v) => '<span class="e e$v">$v</span>';
+  b
+    ..writeln('<section id="emocional">')
+    ..writeln('<h2>${h(s.emotion)} (${emotions.length})</h2>')
+    ..writeln('<p class="muted">${h(s.emotionScaleText)}</p>');
+  table(
+    [s.colDateTime, s.emotionStatesColumn, s.colNote],
+    [
+      for (final e in emotions)
+        [
+          h(formatDateTime(e.dateTime, lang)),
+          e.ratings.map((r) => '${level(r.value)}${h(s.emotionRatingName(r.id, r.name))}').join('<br>'),
           dash(e.note),
         ],
     ],

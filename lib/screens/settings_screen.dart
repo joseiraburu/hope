@@ -12,6 +12,7 @@ import '../widgets/logo.dart';
 import 'ai_settings_screen.dart';
 import 'bowel_screen.dart';
 import 'data_screen.dart';
+import 'emotion_screen.dart';
 import 'food_screen.dart';
 import 'foods_screen.dart';
 import 'reminders_screen.dart';
@@ -140,6 +141,14 @@ class SettingsScreen extends StatelessWidget {
             subtitle: Text(s.bowelHelp),
             onTap: () => Navigator.of(context)
                 .push(MaterialPageRoute<void>(builder: (_) => const BowelScreen())),
+          ),
+          section(s.emotion),
+          ListTile(
+            leading: const Icon(Icons.mood),
+            title: Text(s.emotion),
+            subtitle: Text(s.emotionHelp),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => const EmotionScreen())),
           ),
           section(s.reminders),
           ListTile(

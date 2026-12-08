@@ -129,6 +129,25 @@ jobs:
           name: HOPE-android
           path: dist/*.apk
           if-no-files-found: error
+      - name: Borrador privado con el APK (ramas version-…)
+        # Para probar en el móvil antes de publicar: cada cambio en una rama
+        # «version-…» deja el APK en una versión en borrador («borrador-X.Y.Z»)
+        # que solo ven quienes pueden editar el repositorio. Publicar sigue
+        # siendo igual que siempre (etiqueta v… o «Publicar versión»).
+        if: startsWith(github.ref, 'refs/heads/version-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="borrador-${VERSION}"
+          if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qx "$TAG"; then
+            gh release upload "$TAG" dist/*.apk --clobber
+          else
+            gh release create "$TAG" dist/*.apk \
+              --draft --prerelease \
+              --target "$GITHUB_SHA" \
+              --title "HOPE ${VERSION} (borrador para probar)" \
+              --notes "APK de prueba de la rama ${GITHUB_REF_NAME}. No es una versión publicada."
+          fi
 
   ios:
     name: iOS (app sin firmar)

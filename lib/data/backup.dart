@@ -6,6 +6,7 @@ import 'dart:convert';
 import '../core/version.dart';
 import '../models/app_settings.dart';
 import '../models/bowel.dart';
+import '../models/emotion.dart';
 import '../models/food.dart';
 import '../models/pain_record.dart';
 import '../models/sleep.dart';
@@ -22,6 +23,8 @@ class BackupData {
     this.foodDays,
     this.sleep,
     this.bowel,
+    this.emotionDefs,
+    this.emotions,
     this.createdWith,
     this.exportedAt,
   });
@@ -41,13 +44,18 @@ class BackupData {
   /// Deposiciones (desde la versión 0.5). Nulo en copias anteriores.
   final List<BowelEntry>? bowel;
 
+  /// Estado emocional (desde la versión 0.6): sentimientos añadidos por el
+  /// usuario y registros. Nulos en copias anteriores.
+  final List<EmotionDef>? emotionDefs;
+  final List<EmotionEntry>? emotions;
+
   /// Versión de HOPE que creó la copia y cuándo (solo al leerla).
   final String? createdWith;
   final DateTime? exportedAt;
 }
 
 /// Formato de la copia que escribe esta versión.
-const int backupFormatVersion = 5;
+const int backupFormatVersion = 6;
 
 /// Marca del bloque de datos dentro del informe completo en HTML.
 const String backupHtmlScriptId = 'hope-datos';
@@ -67,6 +75,8 @@ String encodeBackup(BackupData data, {DateTime? now}) {
     if (data.foodDays != null) 'dias_alimentacion': [for (final d in data.foodDays!) d.toJson()],
     if (data.sleep != null) 'sueno': [for (final e in data.sleep!) e.toJson()],
     if (data.bowel != null) 'deposiciones': [for (final e in data.bowel!) e.toJson()],
+    if (data.emotionDefs != null) 'sentimientos': [for (final d in data.emotionDefs!) d.toJson()],
+    if (data.emotions != null) 'estado_emocional': [for (final e in data.emotions!) e.toJson()],
   });
 }
 
@@ -104,6 +114,8 @@ BackupData? decodeBackup(String text) {
     final foodDays = j['dias_alimentacion'];
     final sleep = j['sueno'];
     final bowel = j['deposiciones'];
+    final emotionDefs = j['sentimientos'];
+    final emotions = j['estado_emocional'];
     final version = j['app'];
     final date = j['fecha'];
     return BackupData(
@@ -131,6 +143,12 @@ BackupData? decodeBackup(String text) {
           : null,
       bowel: bowel is List<dynamic>
           ? [for (final e in bowel) BowelEntry.fromJson(e as Map<String, dynamic>)]
+          : null,
+      emotionDefs: emotionDefs is List<dynamic>
+          ? [for (final d in emotionDefs) EmotionDef.fromJson(d as Map<String, dynamic>)]
+          : null,
+      emotions: emotions is List<dynamic>
+          ? [for (final e in emotions) EmotionEntry.fromJson(e as Map<String, dynamic>)]
           : null,
       createdWith: version is String ? version : null,
       exportedAt: date is String ? DateTime.tryParse(date)?.toLocal() : null,

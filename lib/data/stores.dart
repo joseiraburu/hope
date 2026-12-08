@@ -6,6 +6,7 @@ import 'dart:io';
 
 import '../models/app_settings.dart';
 import '../models/bowel.dart';
+import '../models/emotion.dart';
 import '../models/food.dart';
 import '../models/pain_record.dart';
 import '../models/sleep.dart';
@@ -63,6 +64,32 @@ abstract class SleepStore {
 abstract class BowelStore {
   Future<List<BowelEntry>> load();
   Future<void> saveAll(List<BowelEntry> entries);
+}
+
+/// Sentimientos añadidos por el usuario y registros del estado emocional.
+class EmotionData {
+  const EmotionData({this.defs = const [], this.entries = const []});
+
+  /// Sentimientos añadidos por el usuario (los predefinidos no se guardan).
+  final List<EmotionDef> defs;
+  final List<EmotionEntry> entries;
+}
+
+/// Almacén del estado emocional (puede haber varios registros al día).
+abstract class EmotionStore {
+  Future<EmotionData> load();
+  Future<void> save(EmotionData data);
+}
+
+class MemoryEmotionStore implements EmotionStore {
+  MemoryEmotionStore([this._data = const EmotionData()]);
+  EmotionData _data;
+
+  @override
+  Future<EmotionData> load() async => _data;
+
+  @override
+  Future<void> save(EmotionData data) async => _data = data;
 }
 
 /// Versiones en memoria (para pruebas).
@@ -375,6 +402,51 @@ class JsonFileBowelStore implements BowelStore {
       'formato': 'hope-deposiciones',
       'version': 1,
       'deposiciones': [for (final e in entries) e.toJson()],
+    });
+    final next = _queue.then((_) => writeFileAtomic(file, text));
+    _queue = next.catchError((Object _) {});
+    return next;
+  }
+}
+
+/// Estado emocional guardado en un archivo JSON local, aparte del resto de
+/// datos: añadir esta sección no toca los archivos de versiones anteriores.
+class JsonFileEmotionStore implements EmotionStore {
+  JsonFileEmotionStore(this.directory);
+
+  final Directory directory;
+  Future<void> _queue = Future<void>.value();
+
+  File get file => File('${directory.path}${Platform.pathSeparator}hope_emocional.json');
+
+  @override
+  Future<EmotionData> load() async {
+    if (!await file.exists()) return const EmotionData();
+    try {
+      final data = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      return EmotionData(
+        defs: [
+          for (final d in (data['sentimientos'] as List<dynamic>? ?? const []))
+            EmotionDef.fromJson(d as Map<String, dynamic>)
+        ],
+        entries: [
+          for (final e in (data['registros'] as List<dynamic>? ?? const []))
+            EmotionEntry.fromJson(e as Map<String, dynamic>)
+        ],
+      );
+    } catch (_) {
+      await _setAsideCorrupt(file);
+      return const EmotionData();
+    }
+  }
+
+  @override
+  Future<void> save(EmotionData data) {
+    final text = const JsonEncoder.withIndent(' ').convert({
+      'formato': 'hope-emocional',
+      'version': 1,
+      'sentimientos': [for (final d in data.defs) d.toJson()],
+      'registros': [for (final e in data.entries) e.toJson()],
     });
     final next = _queue.then((_) => writeFileAtomic(file, text));
     _queue = next.catchError((Object _) {});

@@ -1,5 +1,6 @@
-// Pantalla de inicio: los nueve cuadros, su orden, que ocupan toda la
-// pantalla y que cada uno abre su sección.
+// Pantalla de inicio: los diez cuadros (Sueño y Emocional comparten un
+// hueco), su orden, que ocupan toda la pantalla y que cada uno abre su
+// sección.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:hope/app.dart';
 import 'package:hope/screens/bowel_screen.dart';
 import 'package:hope/screens/charts_screen.dart';
 import 'package:hope/screens/data_screen.dart';
+import 'package:hope/screens/emotion_screen.dart';
 import 'package:hope/screens/food_screen.dart';
 import 'package:hope/screens/history_screen.dart';
 import 'package:hope/screens/home_screen.dart';
@@ -30,28 +32,38 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-const tileKeys = [
-  'tile-pain',
-  'tile-food',
-  'tile-sleep',
-  'tile-bowel',
-  'tile-medication',
-  'tile-history',
-  'tile-report',
-  'tile-charts',
-  'tile-data',
+/// Los nueve huecos de la cuadrícula: en el tercero, Sueño y Emocional.
+const cellKeys = [
+  ['tile-pain'],
+  ['tile-food'],
+  ['tile-sleep', 'tile-emotion'],
+  ['tile-bowel'],
+  ['tile-medication'],
+  ['tile-history'],
+  ['tile-report'],
+  ['tile-charts'],
+  ['tile-data'],
 ];
+
+/// Lo que ocupa un hueco (si lo comparten dos cuadros, los dos juntos).
+Rect cellRect(WidgetTester tester, List<String> keys) {
+  var r = tester.getRect(find.byKey(ValueKey(keys.first)));
+  for (final k in keys.skip(1)) {
+    r = r.expandToInclude(tester.getRect(find.byKey(ValueKey(k))));
+  }
+  return r;
+}
 
 void main() {
   for (final size in const [Size(360, 740), Size(412, 915), Size(740, 360), Size(1280, 800)]) {
-    testWidgets('los 9 cuadros llenan la pantalla en orden (${size.width}×${size.height})', (tester) async {
+    testWidgets('los 10 cuadros llenan la pantalla en orden (${size.width}×${size.height})', (tester) async {
       await setScreen(tester, size);
       final c = await testController();
       await tester.pumpWidget(HopeApp(controller: c));
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
 
-      final rects = [for (final k in tileKeys) tester.getRect(find.byKey(ValueKey(k)))];
+      final rects = [for (final keys in cellKeys) cellRect(tester, keys)];
       // 3 × 3: tres filas de tres, de izquierda a derecha y de arriba abajo.
       for (var row = 0; row < 3; row++) {
         for (var col = 0; col < 3; col++) {
@@ -72,6 +84,17 @@ void main() {
       final covered = rects.last.bottom - rects.first.top;
       expect(covered, greaterThan(size.height - 80));
       expect(rects[2].right - rects[0].left, greaterThan(size.width - 24));
+
+      // Sueño y Emocional se reparten su hueco: la mitad cada uno.
+      final sleep = tester.getRect(find.byKey(const ValueKey('tile-sleep')));
+      final emotion = tester.getRect(find.byKey(const ValueKey('tile-emotion')));
+      final full = rects.first;
+      double area(Rect r) => r.width * r.height;
+      expect(sleep.overlaps(emotion), isFalse);
+      expect(area(sleep), closeTo(area(emotion), 1));
+      expect(area(sleep) / area(full), allOf(greaterThan(0.4), lessThan(0.5)));
+      // Sueño primero: encima o, si el hueco es ancho, a la izquierda.
+      expect(sleep.top <= emotion.top && sleep.left <= emotion.left, isTrue);
     });
   }
 
@@ -84,6 +107,7 @@ void main() {
       'Dolor',
       'Alimentación',
       'Sueño',
+      'Emocional',
       'Deposiciones',
       'Medicación',
       'Historial',
@@ -105,6 +129,7 @@ void main() {
       'tile-pain': HomeScreen,
       'tile-food': FoodScreen,
       'tile-sleep': SleepScreen,
+      'tile-emotion': EmotionScreen,
       'tile-bowel': BowelScreen,
       'tile-medication': TreatmentsScreen,
       'tile-history': HistoryScreen,
@@ -133,5 +158,6 @@ void main() {
     expect(find.text('Sin evaluar hoy'), findsOneWidget);
     expect(find.text('Hoy: ninguna'), findsOneWidget);
     expect(find.text('Anoche: sin registrar'), findsOneWidget);
+    expect(find.text('Hoy: sin registrar'), findsOneWidget);
   });
 }

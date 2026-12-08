@@ -116,7 +116,7 @@ void main() {
   });
 
   group('copia de seguridad', () {
-    test('incluye las deposiciones (formato 5)', () async {
+    test('incluye las deposiciones', () async {
       final c = await testController(bowel: [
         BowelEntry(id: 'b1', dateTime: DateTime(2026, 11, 12, 9), quality: 4, note: 'Blanda'),
       ]);
@@ -127,7 +127,7 @@ void main() {
         bowel: c.bowelEntries,
       ));
       final json = jsonDecode(text) as Map<String, dynamic>;
-      expect(json['version'], 5);
+      expect(json['version'], backupFormatVersion);
       expect((json['deposiciones'] as List).length, 1);
       final back = decodeBackup(text)!;
       expect(back.bowel!.single.note, 'Blanda');

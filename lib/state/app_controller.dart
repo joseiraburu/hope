@@ -11,13 +11,14 @@ import '../data/stores.dart';
 import '../l10n/strings.dart';
 import '../models/app_settings.dart';
 import '../models/bowel.dart';
+import '../models/emotion.dart';
 import '../models/food.dart';
 import '../models/pain_record.dart';
 import '../models/sleep.dart';
 import '../models/treatment.dart';
 
 /// Estado global: configuración, histórico, tratamientos, alimentación,
-/// sueño, deposiciones y preferencias.
+/// sueño, deposiciones, estado emocional y preferencias.
 class AppController extends ChangeNotifier {
   AppController({
     required this.config,
@@ -28,10 +29,12 @@ class AppController extends ChangeNotifier {
     FoodStore? foodStore,
     SleepStore? sleepStore,
     BowelStore? bowelStore,
+    EmotionStore? emotionStore,
   })  : treatmentStore = treatmentStore ?? MemoryTreatmentStore(),
         foodStore = foodStore ?? MemoryFoodStore(),
         sleepStore = sleepStore ?? MemorySleepStore(),
-        bowelStore = bowelStore ?? MemoryBowelStore();
+        bowelStore = bowelStore ?? MemoryBowelStore(),
+        emotionStore = emotionStore ?? MemoryEmotionStore();
 
   final AppConfig config;
   final BodyGeometry geometry;
@@ -41,6 +44,7 @@ class AppController extends ChangeNotifier {
   final FoodStore foodStore;
   final SleepStore sleepStore;
   final BowelStore bowelStore;
+  final EmotionStore emotionStore;
 
   List<PainRecord> _records = [];
   AppSettings _settings = const AppSettings();
@@ -60,6 +64,12 @@ class AppController extends ChangeNotifier {
 
   /// Deposiciones, de la más reciente a la más antigua.
   List<BowelEntry> _bowel = [];
+
+  /// Sentimientos añadidos por el usuario (también los ocultos).
+  List<EmotionDef> _emotionDefs = [];
+
+  /// Registros del estado emocional, del más reciente al más antiguo.
+  List<EmotionEntry> _emotions = [];
 
   AppSettings get settings => _settings;
 
@@ -84,6 +94,9 @@ class AppController extends ChangeNotifier {
     _foodDays = _uniqueDays(food.days);
     _sleep = _uniqueNights(await sleepStore.load());
     _bowel = _uniqueBowel(await bowelStore.load());
+    final emotions = await emotionStore.load();
+    _emotionDefs = [...emotions.defs];
+    _emotions = _uniqueEmotions(emotions.entries);
   }
 
   void _sort() => _records.sort((a, b) => b.dateTime.compareTo(a.dateTime));
@@ -128,7 +141,7 @@ class AppController extends ChangeNotifier {
   }
 
   /// Borra todos los registros, tratamientos, medicamentos añadidos, la
-  /// alimentación, el sueño y las deposiciones.
+  /// alimentación, el sueño, las deposiciones y el estado emocional.
   Future<void> deleteAll() async {
     _records = [];
     _treatments = [];
@@ -137,20 +150,25 @@ class AppController extends ChangeNotifier {
     _foodDays = [];
     _sleep = [];
     _bowel = [];
+    _emotionDefs = [];
+    _emotions = [];
     notifyListeners();
     await recordStore.saveAll(_records);
     await _saveTreatments();
     await _saveFood();
     await sleepStore.saveAll(_sleep);
     await bowelStore.saveAll(_bowel);
+    await _saveEmotions();
   }
 
   /// Sustituye todos los datos (al importar una copia de seguridad).
   ///
   /// Las copias anteriores a la versión 0.3 no tienen alimentación
   /// ([foods] y [foodDays] nulos), las anteriores a la 0.4 no tienen sueño
-  /// ([sleep] nulo) y las anteriores a la 0.5 no tienen deposiciones
-  /// ([bowel] nulo): entonces se conserva lo que haya en el dispositivo.
+  /// ([sleep] nulo), las anteriores a la 0.5 no tienen deposiciones
+  /// ([bowel] nulo) y las anteriores a la 0.6 no tienen estado emocional
+  /// ([emotionDefs] y [emotions] nulos): entonces se conserva lo que haya en
+  /// el dispositivo.
   Future<void> replaceAll({
     required List<PainRecord> records,
     required List<Treatment> treatments,
@@ -160,6 +178,8 @@ class AppController extends ChangeNotifier {
     List<FoodDay>? foodDays,
     List<SleepEntry>? sleep,
     List<BowelEntry>? bowel,
+    List<EmotionDef>? emotionDefs,
+    List<EmotionEntry>? emotions,
   }) async {
     _records = [...records];
     _sort();
@@ -174,12 +194,18 @@ class AppController extends ChangeNotifier {
     }
     if (sleep != null) _sleep = _uniqueNights(sleep);
     if (bowel != null) _bowel = _uniqueBowel(bowel);
+    final hasEmotions = emotionDefs != null || emotions != null;
+    if (hasEmotions) {
+      _emotionDefs = [...?emotionDefs];
+      _emotions = _uniqueEmotions(emotions ?? const []);
+    }
     notifyListeners();
     await recordStore.saveAll(_records);
     await _saveTreatments();
     if (hasFood) await _saveFood();
     if (sleep != null) await sleepStore.saveAll(_sleep);
     if (bowel != null) await bowelStore.saveAll(_bowel);
+    if (hasEmotions) await _saveEmotions();
     if (settings != null) await settingsStore.save(settings);
   }
 
@@ -638,6 +664,188 @@ class AppController extends ChangeNotifier {
     _sortBowel();
     notifyListeners();
     await bowelStore.saveAll(_bowel);
+  }
+
+  // ------------------------------------------------------- estado emocional
+  Future<void> _saveEmotions() =>
+      emotionStore.save(EmotionData(defs: _emotionDefs, entries: _emotions));
+
+  /// Un registro por identificador (si hubiera dos, queda el último
+  /// guardado), del más reciente al más antiguo. Los registros sin ningún
+  /// estado puntuado se descartan.
+  static List<EmotionEntry> _uniqueEmotions(List<EmotionEntry> entries) {
+    final byId = <String, EmotionEntry>{};
+    for (final e in entries) {
+      if (e.isEmpty) continue;
+      final previous = byId[e.id];
+      final newer = previous == null ||
+          (e.updatedAt != null &&
+              (previous.updatedAt == null || !e.updatedAt!.isBefore(previous.updatedAt!)));
+      if (newer) byId[e.id] = e;
+    }
+    final list = byId.values.toList()..sort((a, b) => b.dateTime.compareTo(a.dateTime));
+    return list;
+  }
+
+  void _sortEmotions() => _emotions.sort((a, b) => b.dateTime.compareTo(a.dateTime));
+
+  /// Registros del estado emocional, del más reciente al más antiguo.
+  List<EmotionEntry> get emotionEntries => List.unmodifiable(_emotions);
+
+  /// Sentimientos añadidos por el usuario tal como se guardan (también los
+  /// ocultos), para la copia de seguridad.
+  List<EmotionDef> get emotionDefs => List.unmodifiable(_emotionDefs);
+
+  /// Estados que se ofrecen para puntuar: los predefinidos y después los
+  /// añadidos por el usuario que no estén ocultos.
+  List<String> get visibleEmotionIds => [
+        ...builtInEmotionIds,
+        for (final d in _emotionDefs)
+          if (!d.hidden) d.id,
+      ];
+
+  /// Registros de un día (del más reciente al más antiguo).
+  List<EmotionEntry> emotionsOn(DateTime day) {
+    final key = dayKey(day);
+    return [for (final e in _emotions) if (e.dayKeyText == key) e];
+  }
+
+  EmotionEntry? emotionById(String id) {
+    for (final e in _emotions) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  EmotionDef? emotionDefById(String id) {
+    for (final d in _emotionDefs) {
+      if (d.id == id) return d;
+    }
+    return null;
+  }
+
+  /// Nombre visible de un estado: el del idioma de la app para los
+  /// predefinidos y el que escribió el usuario para los demás.
+  String emotionName(String id, {String? fallback}) {
+    if (isBuiltInEmotion(id)) return strings.emotionName(id);
+    final def = emotionDefById(id);
+    if (def != null && def.name.trim().isNotEmpty) return def.name;
+    if (fallback != null && fallback.trim().isNotEmpty) return fallback;
+    return id;
+  }
+
+  /// Nombre visible del estado de una puntuación.
+  String ratingName(EmotionRating r) => emotionName(r.id, fallback: r.name);
+
+  /// «Estrés 4 · Pena 2».
+  String emotionSummary(EmotionEntry e) =>
+      e.ratings.map((r) => '${ratingName(r)} ${r.value}').join(' · ');
+
+  /// ¿Se ha puntuado este estado en algún registro?
+  bool isEmotionUsed(String id) => _emotions.any((e) => e.valueOf(id) != null);
+
+  /// Busca un estado con ese nombre, sin distinguir mayúsculas, tildes ni
+  /// espacios, y en los dos idiomas para los predefinidos («Estrés» y
+  /// «Stress» son el mismo). Devuelve su identificador.
+  String? findEmotionByName(String name) {
+    final wanted = normalizeFoodName(name);
+    if (wanted.isEmpty) return null;
+    for (final id in builtInEmotionIds) {
+      for (final lang in S.supported) {
+        if (normalizeFoodName(S(lang).emotionName(id)) == wanted) return id;
+      }
+    }
+    for (final d in _emotionDefs) {
+      if (normalizeFoodName(d.name) == wanted) return d.id;
+    }
+    return null;
+  }
+
+  /// Añade un sentimiento a la lista. Si ya existe uno con ese nombre, no se
+  /// duplica: se devuelve el existente ([existed] = true) y, si estaba
+  /// oculto, se vuelve a mostrar.
+  Future<({String id, bool existed})> addEmotion(String name) async {
+    final existing = findEmotionByName(name);
+    if (existing != null) {
+      final def = emotionDefById(existing);
+      if (def != null && def.hidden) {
+        _upsertEmotionDef(def.copyWith(hidden: false));
+        notifyListeners();
+        await _saveEmotions();
+      }
+      return (id: existing, existed: true);
+    }
+    final def = EmotionDef(id: 'sen_${newUuid().substring(0, 8)}', name: cleanEmotionName(name));
+    _emotionDefs.add(def);
+    notifyListeners();
+    await _saveEmotions();
+    return (id: def.id, existed: false);
+  }
+
+  void _upsertEmotionDef(EmotionDef d) {
+    final i = _emotionDefs.indexWhere((e) => e.id == d.id);
+    if (i < 0) {
+      _emotionDefs.add(d);
+    } else {
+      _emotionDefs[i] = d;
+    }
+  }
+
+  /// Quita de la lista un sentimiento añadido por el usuario. Si ya se ha
+  /// puntuado en algún registro, solo se oculta para conservar el historial.
+  /// Devuelve true si se ha borrado y false si se ha ocultado (o si es un
+  /// estado predefinido, que no se puede quitar).
+  Future<bool> removeEmotion(String id) async {
+    final def = emotionDefById(id);
+    if (def == null) return false;
+    final deleted = !isEmotionUsed(id);
+    if (deleted) {
+      _emotionDefs.removeWhere((d) => d.id == id);
+    } else {
+      _upsertEmotionDef(def.copyWith(hidden: true));
+    }
+    notifyListeners();
+    await _saveEmotions();
+    return deleted;
+  }
+
+  /// Guarda un registro nuevo o sustituye el que tenga el mismo
+  /// identificador. Los sentimientos añadidos por el usuario guardan su
+  /// nombre en el registro.
+  Future<void> saveEmotion(EmotionEntry entry) async {
+    final ratings = [
+      for (final r in entry.ratings)
+        EmotionRating(
+          id: r.id,
+          value: r.value,
+          name: isBuiltInEmotion(r.id) ? null : emotionName(r.id, fallback: r.name),
+        ),
+    ];
+    final clean = entry.copyWith(ratings: ratings, note: entry.note.trim(), updatedAt: DateTime.now());
+    _emotions.removeWhere((e) => e.id == clean.id);
+    if (!clean.isEmpty) _emotions.add(clean);
+    _sortEmotions();
+    notifyListeners();
+    await _saveEmotions();
+  }
+
+  /// Borra un registro y lo devuelve (para poder deshacer).
+  Future<EmotionEntry?> deleteEmotion(String id) async {
+    final i = _emotions.indexWhere((e) => e.id == id);
+    if (i < 0) return null;
+    final removed = _emotions.removeAt(i);
+    notifyListeners();
+    await _saveEmotions();
+    return removed;
+  }
+
+  /// Vuelve a poner un registro borrado tal como estaba.
+  Future<void> restoreEmotion(EmotionEntry entry) async {
+    _emotions.removeWhere((e) => e.id == entry.id);
+    _emotions.add(entry);
+    _sortEmotions();
+    notifyListeners();
+    await _saveEmotions();
   }
 
   // ------------------------------------------------------- «Completa HOPE»

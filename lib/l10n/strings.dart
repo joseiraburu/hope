@@ -6,6 +6,7 @@
 // ese código en cada texto. Los textos que falten se muestran en español.
 
 import '../data/merge.dart' show DataCounts;
+import '../models/emotion.dart' show isBuiltInEmotion;
 import '../models/food.dart' show MealSlot;
 
 /// Textos de la interfaz.
@@ -160,9 +161,9 @@ class S {
   String get backupExport => _t({'es': 'Exportar copia de seguridad', 'en': 'Export backup'});
   String get backupExportHelp => _t({
         'es': 'Guarda en un archivo (.json) todos tus registros, tratamientos, alimentación, sueño, '
-            'deposiciones y ajustes.',
-        'en': 'Saves all your entries, treatments, food log, sleep, bowel movements and settings '
-            'to a file (.json).'
+            'deposiciones, estado emocional y ajustes.',
+        'en': 'Saves all your entries, treatments, food log, sleep, bowel movements, emotional '
+            'state and settings to a file (.json).'
       });
   String get backupImport => _t({'es': 'Importar copia de seguridad', 'en': 'Import backup'});
   String get backupImportQuestion => _t({
@@ -179,10 +180,10 @@ class S {
       });
   String get deleteAll => _t({'es': 'Borrar todos los datos', 'en': 'Delete all data'});
   String get deleteAllQuestion => _t({
-        'es': 'Se borrarán todos los registros, tratamientos, la alimentación, el sueño y las '
-            'deposiciones de este dispositivo. No se puede deshacer.',
-        'en': 'All entries, treatments, the food log, sleep and bowel movements on this device '
-            'will be deleted. This cannot be undone.'
+        'es': 'Se borrarán todos los registros, tratamientos, la alimentación, el sueño, las '
+            'deposiciones y el estado emocional de este dispositivo. No se puede deshacer.',
+        'en': 'All entries, treatments, the food log, sleep, bowel movements and emotional state '
+            'on this device will be deleted. This cannot be undone.'
       });
   String get allDeleted => _t({'es': 'Se han borrado todos los datos', 'en': 'All data deleted'});
   String get dataLocal => _t({
@@ -1068,7 +1069,8 @@ class S {
         'en': active == 0 ? 'None ongoing' : '$active ongoing',
       });
   String get tileReportStatus => _t({'es': 'PDF para la consulta', 'en': 'PDF for your appointment'});
-  String get tileChartsStatus => _t({'es': 'Dolor y deposiciones', 'en': 'Pain and bowel movements'});
+  String get tileChartsStatus =>
+      _t({'es': 'Dolor, deposiciones y emocional', 'en': 'Pain, bowel and emotional'});
   String get tileDataStatus =>
       _t({'es': 'Informe completo y copia', 'en': 'Full report and backup'});
   String get historyNothingInRange =>
@@ -1191,24 +1193,155 @@ class S {
       });
   String get viewChart => _t({'es': 'Gráfica', 'en': 'Chart'});
 
+  // ---------------------------------------------------- estado emocional (0.6)
+  String get emotion => _t({'es': 'Emocional', 'en': 'Emotional'});
+  String get emotionHelp => _t({
+        'es': 'Cómo te sientes, de 1 (muy poco) a 5 (mucho): estrés, disgusto, pena, rabia, '
+            'cansancio, rencor y los sentimientos que añadas. Puedes puntuar varios a la vez.',
+        'en': 'How you feel, from 1 (very little) to 5 (a lot): stress, upset, sadness, anger, '
+            'tiredness, resentment and any feelings you add. You can rate several at once.'
+      });
+
+  /// Nombre de un estado predefinido (los añadidos por el usuario usan su
+  /// propio nombre).
+  String emotionName(String id) => switch (id) {
+        'estres' => _t({'es': 'Estrés', 'en': 'Stress'}),
+        'disgusto' => _t({'es': 'Disgusto', 'en': 'Upset'}),
+        'pena' => _t({'es': 'Pena', 'en': 'Sadness'}),
+        'rabia' => _t({'es': 'Rabia', 'en': 'Anger'}),
+        'cansancio' => _t({'es': 'Cansancio', 'en': 'Tiredness'}),
+        'rencor' => _t({'es': 'Rencor', 'en': 'Resentment'}),
+        _ => id,
+      };
+
+  /// Nombre de un estado puntuado, sin depender de la lista del usuario: el
+  /// predefinido en el idioma de la app o el que se guardó con el registro.
+  String emotionRatingName(String id, String? name) =>
+      isBuiltInEmotion(id) ? emotionName(id) : ((name ?? '').trim().isEmpty ? id : name!.trim());
+
+  String emotionLevelName(int v) => switch (v) {
+        1 => _t({'es': 'Muy poco', 'en': 'Very little'}),
+        2 => _t({'es': 'Poco', 'en': 'A little'}),
+        3 => _t({'es': 'Moderado', 'en': 'Moderate'}),
+        4 => _t({'es': 'Bastante', 'en': 'Quite a lot'}),
+        _ => _t({'es': 'Mucho', 'en': 'A lot'}),
+      };
+  String emotionLevelValue(int v) => '$v · ${emotionLevelName(v)}';
+  String get emotionScaleText =>
+      [for (var v = 1; v <= 5; v++) '$v = ${emotionLevelName(v).toLowerCase()}'].join(' · ');
+  String get emotionHowFeel => _t({'es': '¿Cómo te sientes?', 'en': 'How do you feel?'});
+  String get emotionScaleHelp => _t({
+        'es': 'Toca un número en cada estado que sientas: 1 = muy poco · 5 = mucho. Puedes '
+            'puntuar varios. Tócalo otra vez para quitarlo.',
+        'en': 'Tap a number on each state you feel: 1 = very little · 5 = a lot. You can rate '
+            'several. Tap it again to clear it.'
+      });
+  String get emotionNotRated => _t({'es': 'Sin puntuar', 'en': 'Not rated'});
+  String emotionRateSemantics(String name, int v) =>
+      _t({'es': '$name: $v, ${emotionLevelName(v)}', 'en': '$name: $v, ${emotionLevelName(v)}'});
+  String get emotionAddOther => _t({'es': 'Añadir otro sentimiento', 'en': 'Add another feeling'});
+  String get emotionAddTitle => _t({'es': 'Nuevo sentimiento', 'en': 'New feeling'});
+  String get emotionNameLabel => _t({'es': 'Sentimiento', 'en': 'Feeling'});
+  String get emotionAddHint =>
+      _t({'es': 'Por ejemplo: ansiedad, miedo, soledad…', 'en': 'For example: anxiety, fear, loneliness…'});
+  String emotionAdded(String name) => _t({
+        'es': '«$name» se ha añadido a la lista.',
+        'en': '“$name” has been added to the list.'
+      });
+  String emotionExists(String name) => _t({
+        'es': '«$name» ya está en la lista.',
+        'en': '“$name” is already on the list.'
+      });
+  String get emotionRemove => _t({'es': 'Quitar de la lista', 'en': 'Remove from the list'});
+  String emotionRemoveQuestion(String name) =>
+      _t({'es': '¿Quitar «$name» de la lista?', 'en': 'Remove “$name” from the list?'});
+  String get emotionRemoveHelp => _t({
+        'es': 'Los registros en los que lo puntuaste lo conservan.',
+        'en': 'Entries where you rated it keep it.'
+      });
+  String emotionRemoved(String name) => _t({
+        'es': '«$name» se ha quitado de la lista.',
+        'en': '“$name” has been removed from the list.'
+      });
+  String get chooseEmotion =>
+      _t({'es': 'Puntúa al menos un estado (1 a 5)', 'en': 'Rate at least one state (1 to 5)'});
+  String get emotionNoteHint => _t({
+        'es': 'Por ejemplo: discusión, mala noticia, día de mucho trabajo…',
+        'en': 'For example: an argument, bad news, a very busy day…'
+      });
+  String get emotionSaved => _t({'es': 'Estado emocional guardado', 'en': 'Emotional state saved'});
+  String get emotionUpdated =>
+      _t({'es': 'Estado emocional actualizado', 'en': 'Emotional state updated'});
+  String get emotionDeleted => _t({'es': 'Registro emocional borrado', 'en': 'Emotional entry deleted'});
+  String get deleteEmotionQuestion =>
+      _t({'es': '¿Borrar este registro emocional?', 'en': 'Delete this emotional entry?'});
+  String emotionEditing(String when) =>
+      _t({'es': 'Editando el registro del $when', 'en': 'Editing the entry of $when'});
+  String get emotionNew => _t({'es': 'Nuevo', 'en': 'New'});
+  String recentEmotion(int days) => _t({
+        'es': 'Registros de los últimos $days días',
+        'en': 'Entries in the last $days days'
+      });
+  String get emotionEmpty => _t({
+        'es': 'Aún no has registrado tu estado emocional.',
+        'en': "You haven't logged your emotional state yet."
+      });
+  String emotionNoneRecent(int days) => _t({
+        'es': 'Ninguno en los últimos $days días.',
+        'en': 'None in the last $days days.'
+      });
+  String get emotionOlderInHistory => _t({
+        'es': 'Los anteriores están en Historial → Emocional.',
+        'en': 'Older ones are in History → Emotional.'
+      });
+  String tileEmotionStatus(int n) => n == 0
+      ? _t({'es': 'Hoy: sin registrar', 'en': 'Today: not logged'})
+      : _t({'es': 'Hoy: ${nRecords(n)}', 'en': 'Today: ${nRecords(n)}'});
+  String get emotionStatesColumn => _t({'es': 'Estados (1–5)', 'en': 'States (1–5)'});
+
+  // Gráfica del estado emocional.
+  String get emotionChartTitle =>
+      _t({'es': 'Gráfica del estado emocional', 'en': 'Emotional state chart'});
+  String get emotionChartAxis =>
+      _t({'es': 'Intensidad (1–5): media de cada día', 'en': 'Intensity (1–5): daily average'});
+  String get emotionChartEmpty => _t({
+        'es': 'No hay registros emocionales en estas fechas.',
+        'en': 'No emotional entries in this date range.'
+      });
+  String emotionChartSummary(int total, int daysWith, int days) => _t({
+        'es': '${nRecords(total)} en $daysWith de $days días',
+        'en': '${nRecords(total)} on $daysWith of $days days'
+      });
+  String get emotionChartPickHint => _t({
+        'es': 'Toca un estado para mostrarlo u ocultarlo en la gráfica.',
+        'en': 'Tap a state to show or hide it on the chart.'
+      });
+
+  // Pantalla completa de los gráficos.
+  String get fullscreen => _t({'es': 'Pantalla completa', 'en': 'Full screen'});
+  String get exitFullscreen =>
+      _t({'es': 'Salir de pantalla completa', 'en': 'Exit full screen'});
+
   // ----------------------------------------------------- importar/exportar
   String dataCounts(DataCounts c) => _t({
         'es': 'Dolor: ${nRecords(c.pain)} · Deposiciones: ${c.bowel} · Sueño: ${c.sleep} '
             '${c.sleep == 1 ? 'noche' : 'noches'} · Alimentación: ${c.foodDays} '
-            '${c.foodDays == 1 ? 'día' : 'días'} · Tratamientos: ${c.treatments}',
+            '${c.foodDays == 1 ? 'día' : 'días'} · Tratamientos: ${c.treatments}'
+            '${c.emotion > 0 ? ' · Emocional: ${nRecords(c.emotion)}' : ''}',
         'en': 'Pain: ${nRecords(c.pain)} · Bowel movements: ${c.bowel} · Sleep: ${c.sleep} '
             '${c.sleep == 1 ? 'night' : 'nights'} · Food: ${c.foodDays} '
-            '${c.foodDays == 1 ? 'day' : 'days'} · Treatments: ${c.treatments}',
+            '${c.foodDays == 1 ? 'day' : 'days'} · Treatments: ${c.treatments}'
+            '${c.emotion > 0 ? ' · Emotional: ${nRecords(c.emotion)}' : ''}',
       });
   String get onThisDevice => _t({'es': 'En este dispositivo', 'en': 'On this device'});
   String get exportFullTitle => _t({'es': 'Exportar informe completo', 'en': 'Export full report'});
   String get exportFullHelp => _t({
         'es': 'Crea un solo archivo (.html) con todos tus datos de todas las fechas: dolor, '
-            'deposiciones, sueño, alimentación y medicación, con un resumen al principio. Tu '
+            'deposiciones, sueño, estado emocional, alimentación y medicación, con un resumen al principio. Tu '
             'médico lo abre en cualquier navegador y lo puede imprimir; tú lo puedes cargar en '
             'otro dispositivo con «Importar».',
         'en': 'Creates a single file (.html) with all your data from every date: pain, bowel '
-            'movements, sleep, food and medication, with a summary at the top. Your doctor can '
+            'movements, sleep, emotional state, food and medication, with a summary at the top. Your doctor can '
             'open it in any browser and print it; you can load it on another device with '
             '“Import”.'
       });
@@ -1247,10 +1380,10 @@ class S {
   String get importMerge => _t({'es': 'Combinar con mis datos', 'en': 'Merge with my data'});
   String get importMergeHelp => _t({
         'es': 'Añade lo que no esté en este dispositivo, sin duplicar. Lo que ya tienes se '
-            'conserva; si una noche, un día de comidas o una deposición está en los dos, queda '
+            'conserva; si una noche, un día de comidas, una deposición o un registro emocional está en los dos, queda '
             'la versión guardada más recientemente. Tus ajustes no cambian.',
         'en': 'Adds whatever is not on this device, without duplicates. What you already have '
-            'is kept; if a night, a day of meals or a bowel movement is in both, the most '
+            'is kept; if a night, a day of meals, a bowel movement or an emotional entry is in both, the most '
             'recently saved version stays. Your settings do not change.'
       });
   String get importReplace => _t({'es': 'Reemplazar mis datos', 'en': 'Replace my data'});

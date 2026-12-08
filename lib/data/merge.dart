@@ -5,6 +5,7 @@
 // duplicar nada.
 
 import '../models/bowel.dart';
+import '../models/emotion.dart';
 import '../models/food.dart';
 import '../models/sleep.dart';
 import 'backup.dart';
@@ -17,6 +18,7 @@ class DataCounts {
     this.sleep = 0,
     this.foodDays = 0,
     this.treatments = 0,
+    this.emotion = 0,
   });
 
   /// Lo que contiene una copia.
@@ -26,6 +28,7 @@ class DataCounts {
         sleep: d.sleep?.length ?? 0,
         foodDays: d.foodDays?.length ?? 0,
         treatments: d.treatments.length,
+        emotion: d.emotions?.length ?? 0,
       );
 
   final int pain;
@@ -34,7 +37,10 @@ class DataCounts {
   final int foodDays;
   final int treatments;
 
-  int get total => pain + bowel + sleep + foodDays + treatments;
+  /// Registros del estado emocional (desde la versión 0.6).
+  final int emotion;
+
+  int get total => pain + bowel + sleep + foodDays + treatments + emotion;
 }
 
 /// Resultado de combinar: los datos que quedan y lo que se ha añadido.
@@ -63,9 +69,11 @@ bool _newer(DateTime? incoming, DateTime? current) =>
 /// * Lo que solo está en el dispositivo se conserva.
 /// * Registros de dolor, tratamientos, medicamentos y alimentos con el mismo
 ///   identificador: se conserva el del dispositivo.
-/// * Noches (una por fecha), días de comidas (uno por fecha) y deposiciones
-///   (por identificador) que estén en los dos: queda la versión guardada
-///   más recientemente.
+/// * Noches (una por fecha), días de comidas (uno por fecha), deposiciones y
+///   registros del estado emocional (por identificador) que estén en los
+///   dos: queda la versión guardada más recientemente.
+/// * Sentimientos añadidos por el usuario con el mismo identificador: se
+///   conserva el del dispositivo.
 /// * Los ajustes del dispositivo no cambian.
 MergeResult mergeBackup(BackupData current, BackupData incoming) {
   var updated = 0;
@@ -163,6 +171,34 @@ MergeResult mergeBackup(BackupData current, BackupData incoming) {
     bowel = byId.values.toList();
   }
 
+  // Sentimientos añadidos por el usuario.
+  List<EmotionDef>? emotionDefs;
+  if (current.emotionDefs != null || incoming.emotionDefs != null) {
+    emotionDefs = [...?current.emotionDefs];
+    final ids = {for (final d in emotionDefs) d.id};
+    for (final d in incoming.emotionDefs ?? const <EmotionDef>[]) {
+      if (ids.add(d.id)) emotionDefs.add(d);
+    }
+  }
+
+  // Registros del estado emocional: por identificador.
+  List<EmotionEntry>? emotions;
+  var addedEmotions = 0;
+  if (current.emotions != null || incoming.emotions != null) {
+    final byId = <String, EmotionEntry>{for (final e in current.emotions ?? const <EmotionEntry>[]) e.id: e};
+    for (final e in incoming.emotions ?? const <EmotionEntry>[]) {
+      final mine = byId[e.id];
+      if (mine == null) {
+        byId[e.id] = e;
+        addedEmotions++;
+      } else if (_newer(e.updatedAt, mine.updatedAt)) {
+        byId[e.id] = e;
+        updated++;
+      }
+    }
+    emotions = byId.values.toList();
+  }
+
   return MergeResult(
     data: BackupData(
       records: records,
@@ -173,6 +209,8 @@ MergeResult mergeBackup(BackupData current, BackupData incoming) {
       foodDays: foodDays,
       sleep: sleep,
       bowel: bowel,
+      emotionDefs: emotionDefs,
+      emotions: emotions,
     ),
     added: DataCounts(
       pain: addedPain,
@@ -180,6 +218,7 @@ MergeResult mergeBackup(BackupData current, BackupData incoming) {
       sleep: addedSleep,
       foodDays: addedFoodDays,
       treatments: addedTreatments,
+      emotion: addedEmotions,
     ),
     updated: updated,
   );

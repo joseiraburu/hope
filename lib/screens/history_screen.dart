@@ -8,6 +8,7 @@ import '../core/body_geometry.dart';
 import '../core/config.dart';
 import '../export/record_share.dart';
 import '../models/bowel.dart';
+import '../models/emotion.dart';
 import '../models/food.dart';
 import '../models/pain_record.dart';
 import '../models/treatment.dart';
@@ -17,8 +18,10 @@ import '../utils/format.dart';
 import '../widgets/body_figure.dart';
 import '../widgets/bowel_style.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/emotion_style.dart';
 import '../widgets/home_action.dart';
 import 'bowel_screen.dart';
+import 'emotion_screen.dart';
 import 'food_day_screen.dart';
 import 'food_screen.dart';
 import 'home_screen.dart';
@@ -30,11 +33,11 @@ import 'treatment_editor_screen.dart';
 enum RecordAction { edit, duplicate, share, delete }
 
 /// Pestañas del Historial, en orden.
-enum HistoryTab { pain, bowel, sleep, food, medication }
+enum HistoryTab { pain, bowel, sleep, emotion, food, medication }
 
 /// Historial de todo lo registrado, del más reciente al más antiguo, en una
-/// pestaña por sección: dolor, deposiciones, sueño, alimentación y
-/// medicación. El filtro de fechas se aplica a todas.
+/// pestaña por sección: dolor, deposiciones, sueño, estado emocional,
+/// alimentación y medicación. El filtro de fechas se aplica a todas.
 ///
 /// Si el usuario elige «usar como punto de partida» en un registro de dolor,
 /// la pantalla se cierra devolviendo ese registro.
@@ -211,6 +214,7 @@ class _HistoryScreenState extends State<HistoryScreen> with TickerProviderStateM
             Tab(key: const ValueKey('history-tab-pain'), text: s.seriesPain),
             Tab(key: const ValueKey('history-tab-bowel'), text: s.bowel),
             Tab(key: const ValueKey('history-tab-sleep'), text: s.sleep),
+            Tab(key: const ValueKey('history-tab-emotion'), text: s.emotion),
             Tab(key: const ValueKey('history-tab-food'), text: s.food),
             Tab(key: const ValueKey('history-tab-medication'), text: s.tileMedication),
           ],
@@ -252,6 +256,7 @@ class _HistoryScreenState extends State<HistoryScreen> with TickerProviderStateM
                 _painList(app),
                 _bowelList(app),
                 _sleepList(app),
+                _emotionList(app),
                 _foodList(app),
                 _treatmentList(app),
               ],
@@ -383,6 +388,82 @@ class _HistoryScreenState extends State<HistoryScreen> with TickerProviderStateM
             ].join(' · ')),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => SleepScreen(initialDate: e.date)),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ------------------------------------------------------ estado emocional
+  Future<void> _deleteEmotion(EmotionEntry e) async {
+    final app = AppScope.read(context);
+    final s = app.strings;
+    final ok = await confirmAction(
+      context,
+      title: s.deleteEmotionQuestion,
+      message: '${formatDateTime(e.dateTime, app.language)} · ${app.emotionSummary(e)}',
+      confirmLabel: s.delete,
+    );
+    if (!ok) return;
+    final removed = await app.deleteEmotion(e.id);
+    if (removed == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(s.emotionDeleted),
+        action: SnackBarAction(label: s.undo, onPressed: () => app.restoreEmotion(removed)),
+      ));
+  }
+
+  Widget _emotionList(AppController app) {
+    final s = app.strings;
+    final theme = Theme.of(context);
+    final entries = [for (final e in app.emotionEntries) if (_inRange(e.dateTime)) e];
+    if (entries.isEmpty) {
+      return _empty(app.emotionEntries.isEmpty ? s.emotionEmpty : s.historyNothingInRange);
+    }
+    // Una tarjeta por día con sus registros.
+    final days = <String, List<EmotionEntry>>{};
+    for (final e in entries) {
+      days.putIfAbsent(e.dayKeyText, () => []).add(e);
+    }
+    final groups = days.values.toList();
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: groups.length,
+      itemBuilder: (context, i) {
+        final list = groups[i];
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+                  child: Text(
+                    '${bowelDayLabel(app, list.first.day)} · ${s.nRecords(list.length)}',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                for (final e in list)
+                  ListTile(
+                    dense: true,
+                    leading: EmotionLevelBadge(value: e.maxValue, size: 32),
+                    title: Text('${formatTime(e.dateTime)} · ${app.emotionSummary(e)}'),
+                    subtitle: e.note.isEmpty ? null : Text(e.note),
+                    trailing: IconButton(
+                      tooltip: s.delete,
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _deleteEmotion(e),
+                    ),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => EmotionScreen(editing: e)),
+                    ),
+                  ),
+              ],
             ),
           ),
         );

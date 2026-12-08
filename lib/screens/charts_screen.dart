@@ -20,20 +20,25 @@ import '../models/treatment.dart';
 import '../state/app_controller.dart';
 import '../state/pain_state.dart';
 import '../utils/format.dart';
+import '../utils/fullscreen.dart';
 import '../widgets/body_figure.dart';
 import '../widgets/bowel_chart.dart';
 import '../widgets/compare_sheet.dart';
+import '../widgets/emotion_chart.dart';
 import '../widgets/home_action.dart';
 import 'treatment_editor_screen.dart';
 
 enum _ExportKind { png, gif, xlsx, pdf }
 
-/// Gráficos, en dos pestañas: la evolución del dolor (con cursor,
-/// agrupación y tratamientos) y las deposiciones.
+/// Gráficos, en tres pestañas: la evolución del dolor (con cursor,
+/// agrupación y tratamientos), las deposiciones y el estado emocional.
+///
+/// Cualquiera de ellas se puede ver a pantalla completa y en horizontal,
+/// con los mismos filtros y selecciones.
 class ChartsScreen extends StatefulWidget {
   const ChartsScreen({super.key, this.initialTab = 0});
 
-  /// 0 = Dolor, 1 = Deposiciones.
+  /// 0 = Dolor, 1 = Deposiciones, 2 = Emocional.
   final int initialTab;
 
   @override
@@ -42,9 +47,9 @@ class ChartsScreen extends StatefulWidget {
 
 class _ChartsScreenState extends State<ChartsScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(
-    length: 2,
+    length: 3,
     vsync: this,
-    initialIndex: widget.initialTab.clamp(0, 1).toInt(),
+    initialIndex: widget.initialTab.clamp(0, 2).toInt(),
   )..addListener(_onTab);
   ChartRange _range = ChartRange.d30;
   DateTime? _customFrom;
@@ -56,6 +61,19 @@ class _ChartsScreenState extends State<ChartsScreen> with SingleTickerProviderSt
   int? _cursor;
   Timer? _player;
   final FocusNode _chartFocus = FocusNode(debugLabel: 'grafica');
+
+  /// A pantalla completa (en horizontal, sin barras). Las pestañas de
+  /// deposiciones y emocional guardan sus selecciones en su propio estado:
+  /// las claves hacen que ese estado se conserve al entrar y al salir.
+  bool _fullscreen = false;
+  final GlobalKey _bowelKey = GlobalKey(debugLabel: 'deposiciones');
+  final GlobalKey _emotionKey = GlobalKey(debugLabel: 'emocional');
+
+  void _setFullscreen(bool on) {
+    if (_fullscreen == on) return;
+    setState(() => _fullscreen = on);
+    unawaited(setLandscapeFullscreen(on));
+  }
 
   void _onTab() {
     if (_tabs.indexIsChanging) return;
@@ -70,6 +88,7 @@ class _ChartsScreenState extends State<ChartsScreen> with SingleTickerProviderSt
       ..dispose();
     _player?.cancel();
     _chartFocus.dispose();
+    if (_fullscreen) unawaited(setLandscapeFullscreen(false));
     super.dispose();
   }
 
@@ -249,6 +268,8 @@ class _ChartsScreenState extends State<ChartsScreen> with SingleTickerProviderSt
           ChartRange.custom => s.rangeCustom,
         };
 
+    if (_fullscreen) return _fullscreenView(context, data, cursor, style);
+
     final painTab = _tabs.index == 0;
     return Scaffold(
       appBar: AppBar(
@@ -258,6 +279,7 @@ class _ChartsScreenState extends State<ChartsScreen> with SingleTickerProviderSt
           tabs: [
             Tab(key: const ValueKey('charts-tab-pain'), text: s.seriesPain),
             Tab(key: const ValueKey('charts-tab-bowel'), text: s.bowel),
+            Tab(key: const ValueKey('charts-tab-emotion'), text: s.emotion),
           ],
         ),
         actions: [
@@ -291,11 +313,21 @@ class _ChartsScreenState extends State<ChartsScreen> with SingleTickerProviderSt
               ),
             ],
           ),
+          IconButton(
+            key: const ValueKey('charts-fullscreen'),
+            tooltip: s.fullscreen,
+            icon: const Icon(Icons.fullscreen),
+            onPressed: () => _setFullscreen(true),
+          ),
           const HomeAction(),
         ],
       ),
       body: SafeArea(
-        child: !painTab ? const BowelChartView() : LayoutBuilder(builder: (context, constraints) {
+        child: !painTab
+            ? (_tabs.index == 1
+                ? BowelChartView(key: _bowelKey)
+                : EmotionChartView(key: _emotionKey))
+            : LayoutBuilder(builder: (context, constraints) {
           final wide = constraints.maxWidth >= 900;
           final controls = _Controls(
             compact: !wide,
@@ -374,6 +406,123 @@ class _ChartsScreenState extends State<ChartsScreen> with SingleTickerProviderSt
             ],
           );
         }),
+      ),
+    );
+  }
+
+  /// La pestaña actual a pantalla completa: solo la gráfica (o la tabla),
+  /// con una barra fina para salir. Se mantienen las fechas, la
+  /// agrupación, la vista, los parámetros, los tratamientos y el cursor.
+  Widget _fullscreenView(BuildContext context, ChartData data, int? cursor, ChartStyle style) {
+    final app = AppScope.of(context);
+    final s = app.strings;
+    final lang = app.language;
+    final theme = Theme.of(context);
+    final tab = _tabs.index;
+    final painChart = tab == 0 && !data.isEmpty && _mode != ChartMode.table;
+
+    final String title;
+    final Widget content;
+    String? subtitle;
+    if (tab == 0) {
+      title = s.chartTitle;
+      subtitle = [
+        formatDayRange(data.from, data.to, lang),
+        if (painChart && cursor != null) _describe(data, cursor, s, lang),
+      ].join(' · ');
+      if (data.isEmpty) {
+        content = Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(s.noDataInRange, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+          ),
+        );
+      } else if (_mode == ChartMode.table) {
+        content = _ChartTable(data: data);
+      } else {
+        content = _chartArea(context, data, cursor, style);
+      }
+    } else if (tab == 1) {
+      title = s.bowelChartTitle;
+      content = BowelChartView(key: _bowelKey, fullscreen: true);
+    } else {
+      title = s.emotionChartTitle;
+      content = EmotionChartView(key: _emotionKey, fullscreen: true);
+    }
+
+    return PopScope<Object?>(
+      canPop: false,
+      // «Atrás» sale de la pantalla completa, no de los gráficos.
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _setFullscreen(false);
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 4, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
+                          if (subtitle != null)
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (painChart)
+                      IconButton(
+                        tooltip: _player != null ? s.pause : s.play,
+                        icon: Icon(_player != null ? Icons.pause : Icons.play_arrow),
+                        onPressed: () => _togglePlay(data),
+                      ),
+                    TextButton.icon(
+                      key: const ValueKey('charts-exit-fullscreen'),
+                      onPressed: () => _setFullscreen(false),
+                      icon: const Icon(Icons.fullscreen_exit),
+                      label: Text(s.exitFullscreen),
+                    ),
+                  ],
+                ),
+              ),
+              if (painChart)
+                SizedBox(
+                  height: 22,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final p in Param.values)
+                        if (_enabled.contains(p))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 16),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                LegendSample(param: p, style: style),
+                                const SizedBox(width: 6),
+                                Text(paramName(p, s), style: theme.textTheme.bodySmall),
+                              ],
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              Expanded(child: content),
+            ],
+          ),
+        ),
       ),
     );
   }

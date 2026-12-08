@@ -19,10 +19,14 @@ const List<int> bowelChartPeriods = [7, 14, 30, 90];
 /// día) y el número de deposiciones por día, o la misma información en una
 /// tabla.
 class BowelChartView extends StatefulWidget {
-  const BowelChartView({super.key, this.now});
+  const BowelChartView({super.key, this.now, this.fullscreen = false});
 
   /// «Hoy» (para las pruebas).
   final DateTime? now;
+
+  /// A pantalla completa: sin los controles de periodo y vista (se
+  /// conservan los elegidos).
+  final bool fullscreen;
 
   @override
   State<BowelChartView> createState() => _BowelChartViewState();
@@ -119,7 +123,7 @@ class _BowelChartViewState extends State<BowelChartView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        controls,
+        if (!widget.fullscreen) controls,
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Text(

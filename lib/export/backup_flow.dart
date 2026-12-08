@@ -27,6 +27,8 @@ BackupData currentData(AppController app) => BackupData(
       foodDays: app.foodDays,
       sleep: app.sleepEntries,
       bowel: app.bowelEntries,
+      emotionDefs: app.emotionDefs,
+      emotions: app.emotionEntries,
     );
 
 /// Exporta todos los datos a un archivo JSON y lo comparte o guarda.
@@ -164,6 +166,8 @@ Future<void> importBackup(BuildContext context) async {
         foodDays: data.foodDays,
         sleep: data.sleep,
         bowel: data.bowel,
+        emotionDefs: data.emotionDefs,
+        emotions: data.emotions,
       );
       message = s.importDoneReplace(s.dataCounts(DataCounts.of(data)));
     } else {
@@ -177,6 +181,8 @@ Future<void> importBackup(BuildContext context) async {
         foodDays: m.foodDays,
         sleep: m.sleep,
         bowel: m.bowel,
+        emotionDefs: m.emotionDefs,
+        emotions: m.emotions,
       );
       message = merged.added.total == 0 && merged.updated == 0
           ? s.importNothingNew

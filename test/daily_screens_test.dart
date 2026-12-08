@@ -14,6 +14,7 @@ import 'package:hope/screens/ai_settings_screen.dart';
 import 'package:hope/screens/bowel_screen.dart';
 import 'package:hope/screens/charts_screen.dart';
 import 'package:hope/screens/data_screen.dart';
+import 'package:hope/screens/emotion_screen.dart';
 import 'package:hope/screens/food_screen.dart';
 import 'package:hope/screens/history_screen.dart';
 import 'package:hope/screens/reminders_screen.dart';
@@ -251,7 +252,10 @@ void main() {
           DataScreen(),
           HistoryScreen(initialTab: HistoryTab.bowel),
           HistoryScreen(initialTab: HistoryTab.food),
+          HistoryScreen(initialTab: HistoryTab.emotion),
           ChartsScreen(initialTab: 1),
+          ChartsScreen(initialTab: 2),
+          EmotionScreen(),
           SleepScreen(),
           FoodScreen(initialSlot: MealSlot.snack),
           RemindersScreen(),
