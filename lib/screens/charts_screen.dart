@@ -397,6 +397,19 @@ class _ChartsScreenState extends State<ChartsScreen> with SingleTickerProviderSt
               ],
             );
           }
+          // Poca altura (el móvil en horizontal): todo se desplaza y la
+          // gráfica tiene una altura fija, para que nada quede fuera.
+          if (constraints.maxHeight < 520) {
+            final chartHeight = constraints.maxHeight - 40 < 220 ? 220.0 : constraints.maxHeight - 40;
+            return ListView(
+              children: [
+                controls,
+                SizedBox(height: chartHeight, child: body),
+                if (panel != null) panel,
+                notes,
+              ],
+            );
+          }
           return Column(
             children: [
               controls,
@@ -487,12 +500,22 @@ class _ChartsScreenState extends State<ChartsScreen> with SingleTickerProviderSt
                         icon: Icon(_player != null ? Icons.pause : Icons.play_arrow),
                         onPressed: () => _togglePlay(data),
                       ),
-                    TextButton.icon(
-                      key: const ValueKey('charts-exit-fullscreen'),
-                      onPressed: () => _setFullscreen(false),
-                      icon: const Icon(Icons.fullscreen_exit),
-                      label: Text(s.exitFullscreen),
-                    ),
+                    // Con poco ancho (antes de girar, o en un móvil que no gira),
+                    // solo el icono.
+                    if (MediaQuery.sizeOf(context).width >= 600)
+                      TextButton.icon(
+                        key: const ValueKey('charts-exit-fullscreen'),
+                        onPressed: () => _setFullscreen(false),
+                        icon: const Icon(Icons.fullscreen_exit),
+                        label: Text(s.exitFullscreen),
+                      )
+                    else
+                      IconButton(
+                        key: const ValueKey('charts-exit-fullscreen'),
+                        tooltip: s.exitFullscreen,
+                        onPressed: () => _setFullscreen(false),
+                        icon: const Icon(Icons.fullscreen_exit),
+                      ),
                   ],
                 ),
               ),

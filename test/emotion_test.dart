@@ -298,8 +298,9 @@ void main() {
         expect(find.text(name), findsOneWidget, reason: name);
       }
 
-      // Sin puntuar nada no se puede guardar.
-      final save = find.byKey(const ValueKey('emotion-save'));
+      // Sin puntuar nada no se puede guardar. (El botón está más abajo,
+      // fuera de la pantalla.)
+      final save = find.byKey(const ValueKey('emotion-save'), skipOffstage: false);
       expect(tester.widget<FilledButton>(save).onPressed, isNull);
 
       // Varios a la vez; tocar otra vez el mismo número lo quita.
@@ -307,7 +308,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('emotion-pena-2')));
       await tester.pump();
-      await tester.ensureVisible(find.byKey(const ValueKey('emotion-rencor-5')));
+      await tester.ensureVisible(find.byKey(const ValueKey('emotion-rencor-5'), skipOffstage: false));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('emotion-rencor-5')));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('emotion-rencor-5')));
@@ -316,19 +318,22 @@ void main() {
       expect(find.text('2 · Poco'), findsOneWidget);
 
       // Otro sentimiento.
-      await tester.ensureVisible(find.byKey(const ValueKey('emotion-add')));
+      await tester.ensureVisible(find.byKey(const ValueKey('emotion-add'), skipOffstage: false));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('emotion-add')));
       await settle(tester);
       await tester.enterText(find.byType(TextField).last, 'Ansiedad');
       await tester.tap(find.text('Aceptar'));
       await settle(tester);
       final id = c.findEmotionByName('Ansiedad')!;
-      await tester.ensureVisible(find.byKey(ValueKey('emotion-$id-3')));
+      await tester.ensureVisible(find.byKey(ValueKey('emotion-$id-3'), skipOffstage: false));
+      await tester.pump();
       await tester.tap(find.byKey(ValueKey('emotion-$id-3')));
       await tester.pump();
 
       await tester.ensureVisible(save);
-      await tester.tap(save);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('emotion-save')));
       // El aviso sustituye al anterior: primero sale uno y luego entra el otro.
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 150));

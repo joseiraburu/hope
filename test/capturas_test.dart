@@ -489,11 +489,12 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('emotion-pena-2')));
     await tester.pump();
-    await tester.ensureVisible(find.byKey(const ValueKey('emotion-cansancio-3')));
+    await tester.ensureVisible(find.byKey(const ValueKey('emotion-cansancio-3'), skipOffstage: false));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('emotion-cansancio-3')));
     await settle(tester);
     await capture(tester, '61_emocional');
-    await tester.ensureVisible(find.byKey(const ValueKey('emotion-add')));
+    await tester.ensureVisible(find.byKey(const ValueKey('emotion-add'), skipOffstage: false));
     await settle(tester);
     await capture(tester, '62_emocional_otros');
     final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
