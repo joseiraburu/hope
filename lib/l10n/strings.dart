@@ -1070,7 +1070,7 @@ class S {
       });
   String get tileReportStatus => _t({'es': 'PDF para la consulta', 'en': 'PDF for your appointment'});
   String get tileChartsStatus =>
-      _t({'es': 'Dolor, deposiciones y emocional', 'en': 'Pain, bowel and emotional'});
+      _t({'es': 'Evolución en el tiempo', 'en': 'Trends over time'});
   String get tileDataStatus =>
       _t({'es': 'Informe completo y copia', 'en': 'Full report and backup'});
   String get historyNothingInRange =>
